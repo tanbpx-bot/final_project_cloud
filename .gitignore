@@ -1,0 +1,31 @@
+# Secrets & AWS credentials (never commit)
+*.pem
+*.ppk
+*.key
+.env
+.env.*
+aws-credentials*
+credentials
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Office temporary lock files
+~$*.docx
+~$*.xlsx
+~$*.pptx
+
+# Python & virtual environments (Week 2-4 graphing/automation)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Temporary benchmark scratch files
+*.tmp
+*.log
+tmp/
