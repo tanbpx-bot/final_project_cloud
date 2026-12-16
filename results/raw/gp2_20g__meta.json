@@ -1,0 +1,16 @@
+{
+  "profile": "gp2_20g",
+  "device": "/dev/nvme1n1",
+  "device_size_bytes": 21474836480,
+  "device_size_gib": "20.00",
+  "instance_id": "i-040c2e3e987a68cac",
+  "instance_type": "m6i.large",
+  "availability_zone": "us-east-1a",
+  "hostname": "ip-172-31-93-6.ec2.internal",
+  "kernel": "6.18.65-133.195.amzn2023.x86_64",
+  "fio_version": "fio-3.32",
+  "test_size": "2G",
+  "runtime_sec": 30,
+  "ramp_time_sec": 5,
+  "timestamp_utc": "2026-12-16T07:42:07Z"
+}
