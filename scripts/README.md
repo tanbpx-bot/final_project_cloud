@@ -38,9 +38,8 @@ aws s3 sync results/ s3://ebs-benchmark-tan-24110322-381492117644/week-02/result
 
 | Profile | Mô tả cấu hình EBS |
 | --- | --- |
+| `standard_40g` | `standard` Magnetic HDD 40 GiB — phương án thay thế thực nghiệm trực tiếp cho `sc1` (vì `sc1`/`st1` bị `policy/Pvoclabs2` chặn) |
 | `gp2_20g` | `gp2` 20 GiB (baseline 100 IOPS, burst 3,000 IOPS) |
 | `gp2_100g` | `gp2` 100 GiB (baseline 300 IOPS, burst 3,000 IOPS) |
-| `gp3_50g_default` | `gp3` 50 GiB mặc định (`3,000 IOPS` / `125 MiB/s`) |
-| `gp3_50g_custom_6000iops` | `gp3` 50 GiB custom IOPS (`6,000 IOPS` / `250 MiB/s`) |
-| `raid0_2x_gp3_50g` | RAID 0 (`mdadm`, chunk 256K) ghép `2 × gp3 50 GiB` mặc định (`100 GiB` tổng) |
-| `standard_50g` *(hoặc `gp3_50g_throughput_500mbs`)* | Cấu hình thay thế `sc1` tùy kết quả `--dry-run` `standard` trên Learner Lab |
+| `gp3_50g_default` | `gp3` 50 GiB mặc định (`3,000 IOPS` / `125 MiB/s`; mức custom bị SCP `p-ccsqu1m4` chặn trên Learner Lab) |
+| `raid0_2x_gp3_50g` | RAID 0 (`mdadm`, chunk 256K) ghép `2 × gp3 50 GiB` mặc định (`100 GiB` tổng, vượt trần lên `~6,000 IOPS / ~250 MiB/s`) |

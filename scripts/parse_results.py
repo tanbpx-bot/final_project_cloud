@@ -7,6 +7,8 @@ Usage:
     python3 scripts/parse_results.py --raw-dir results/raw --out-csv results/summary.csv --out-md results/summary.md
 """
 
+from __future__ import annotations
+
 import argparse
 import csv
 import json
@@ -32,13 +34,14 @@ WORKLOAD_LABELS = {
 }
 
 PROFILE_ORDER = [
+    "standard_40g",
+    "standard_50g",
     "gp2_20g",
     "gp2_100g",
     "gp3_50g_default",
     "gp3_50g_custom_6000iops",
     "gp3_50g_throughput_500mbs",
     "raid0_2x_gp3_50g",
-    "standard_50g",
 ]
 
 
