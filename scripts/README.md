@@ -1,0 +1,46 @@
+# Bộ script Benchmark Amazon EBS (`scripts/`)
+
+Thư mục này chứa toàn bộ script chuẩn hóa phục vụ đo hiệu năng các loại Amazon EBS (`gp2`, `gp3` mặc định & custom, RAID 0 bằng `mdadm`, và phương án thay thế `sc1`) trên EC2 Linux (Amazon Linux 2023 hoặc Ubuntu).
+
+## Danh sách script
+
+| File | Vai trò |
+| --- | --- |
+| `setup_env.sh` | Cài đặt các công cụ `fio`, `mdadm`, `nvme-cli`, `jq`, `sysstat`, `python3`, `awscli` trên EC2. |
+| `run_benchmark.sh` | Chạy chuẩn hóa 6 kịch bản `fio` thuộc 3 nhóm workload (Database, Log, Backup) với `--direct=1 --ioengine=libaio`, xuất JSON gốc kèm file metadata. Tích hợp kiểm tra an toàn chống ghi đè ổ OS root hoặc ổ đang mount. |
+| `setup_raid0.sh` | Khởi tạo (`create`, stripe chunk `256 KiB`), kiểm tra (`status`) và gỡ sạch (`destroy`) mảng RAID 0 gồm 2 EBS volumes bằng `mdadm`. |
+| `parse_results.py` | Đọc toàn bộ file JSON gốc trong `results/raw/` và sinh tự động `results/summary.csv` cùng bảng tổng hợp `results/summary.md` (chỉ dùng thư viện chuẩn Python 3). |
+
+## Quy trình sử dụng trên EC2
+
+```bash
+# 1. Cấp quyền thực thi và cài công cụ
+chmod +x scripts/*.sh
+sudo ./scripts/setup_env.sh
+
+# 2. Kiểm tra tên thiết bị block EBS mới gắn (ví dụ /dev/nvme1n1; KHÔNG chạy lên ổ root /dev/nvme0n1)
+lsblk -o NAME,SIZE,TYPE,MOUNTPOINT,MODEL
+
+# 3. Chạy benchmark cho 1 volume đơn (ví dụ gp2 20 GiB)
+sudo ./scripts/run_benchmark.sh gp2_20g /dev/nvme1n1 results/raw
+
+# 4. Hoặc dựng RAID 0 từ 2 volume (ví dụ 2 x gp3 50 GiB), đo rồi gỡ sạch
+sudo ./scripts/setup_raid0.sh create /dev/nvme1n1 /dev/nvme2n1 /dev/md0
+sudo ./scripts/run_benchmark.sh raid0_2x_gp3_50g /dev/md0 results/raw
+sudo ./scripts/setup_raid0.sh destroy /dev/md0 /dev/nvme1n1 /dev/nvme2n1
+
+# 5. Tổng hợp kết quả CSV & Markdown và sao lưu lên S3
+python3 scripts/parse_results.py --raw-dir results/raw --out-csv results/summary.csv --out-md results/summary.md
+aws s3 sync results/ s3://ebs-benchmark-tan-24110322-381492117644/week-02/results/
+```
+
+## Quy ước đặt tên `profile_name`
+
+| Profile | Mô tả cấu hình EBS |
+| --- | --- |
+| `gp2_20g` | `gp2` 20 GiB (baseline 100 IOPS, burst 3,000 IOPS) |
+| `gp2_100g` | `gp2` 100 GiB (baseline 300 IOPS, burst 3,000 IOPS) |
+| `gp3_50g_default` | `gp3` 50 GiB mặc định (`3,000 IOPS` / `125 MiB/s`) |
+| `gp3_50g_custom_6000iops` | `gp3` 50 GiB custom IOPS (`6,000 IOPS` / `250 MiB/s`) |
+| `raid0_2x_gp3_50g` | RAID 0 (`mdadm`, chunk 256K) ghép `2 × gp3 50 GiB` mặc định (`100 GiB` tổng) |
+| `standard_50g` *(hoặc `gp3_50g_throughput_500mbs`)* | Cấu hình thay thế `sc1` tùy kết quả `--dry-run` `standard` trên Learner Lab |
