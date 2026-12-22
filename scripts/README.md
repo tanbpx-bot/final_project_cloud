@@ -10,6 +10,8 @@ Thư mục này chứa toàn bộ script chuẩn hóa phục vụ đo hiệu nă
 | `run_benchmark.sh` | Chạy chuẩn hóa 6 kịch bản `fio` thuộc 3 nhóm workload (Database, Log, Backup) với `--direct=1 --ioengine=libaio`, xuất JSON gốc kèm file metadata. Tích hợp kiểm tra an toàn chống ghi đè ổ OS root hoặc ổ đang mount. |
 | `setup_raid0.sh` | Khởi tạo (`create`, stripe chunk `256 KiB`), kiểm tra (`status`) và gỡ sạch (`destroy`) mảng RAID 0 gồm 2 EBS volumes bằng `mdadm`. |
 | `parse_results.py` | Đọc toàn bộ file JSON gốc trong `results/raw/` và sinh tự động `results/summary.csv` cùng bảng tổng hợp `results/summary.md` (chỉ dùng thư viện chuẩn Python 3). |
+| `plot_charts.py` | Vẽ bộ biểu đồ so sánh PNG độ phân giải cao (IOPS Database, Throughput tuần tự, Latency Avg/p95, Speedup RAID 0 và đường cong xả burst `gp2`) vào `results/charts/`. |
+| `run_gp2_burst_test.sh` | Chạy tải 4K random read kéo dài (~38 phút) song song trên `gp2 20 GiB` và `gp2 100 GiB` để ghi nhận quá trình xả cạn burst credit về baseline `100` vs `300 IOPS`. |
 
 ## Quy trình sử dụng trên EC2
 

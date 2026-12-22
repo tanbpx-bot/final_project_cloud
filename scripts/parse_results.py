@@ -39,6 +39,7 @@ PROFILE_ORDER = [
     "gp2_20g",
     "gp2_100g",
     "gp3_50g_default",
+    "gp3_50g_encrypted",
     "gp3_50g_custom_6000iops",
     "gp3_50g_throughput_500mbs",
     "raid0_2x_gp3_50g",
