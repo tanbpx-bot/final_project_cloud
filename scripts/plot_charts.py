@@ -484,8 +484,8 @@ def main() -> None:
         y_max=7000.0,
         y_step=1000.0,
         ref_lines=[
-            (3000.0, "3,000 IOPS — gp3 baseline / gp2 burst cap", "#475569"),
-            (6000.0, "6,000 IOPS — 2×gp3 RAID 0 target", "#7C3AED"),
+            (3000.0, "3,000 IOPS (gp3 / gp2 burst)", "#475569"),
+            (6000.0, "6,000 IOPS (2×gp3 RAID 0 target)", "#7C3AED"),
         ],
         val_fmt="{:,.0f}",
     )
