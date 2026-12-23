@@ -415,15 +415,21 @@ def draw_gp2_burst_chart(out_path: Path, burst_csv: Path) -> None:
             draw.line([(x, py1), (x, py2)], fill="#E2E8F0", width=2)
         draw.text((x, py2 + 16), f"{xv}m", font=f_axis, fill="#334155", anchor="ma")
 
-    # Baseline dashed markers at 100 and 300 IOPS
-    for b_val, b_lbl, b_col in [
-        (3000, "3,000 IOPS (gp2 burst cap)", "#64748B"),
-        (300, "300 IOPS (gp2 100 GiB baseline)", "#1D4ED8"),
-        (100, "100 IOPS (gp2 20 GiB baseline)", "#B91C1C"),
+    # Baseline dashed markers at 3000, 300 and 100 IOPS (placed cleanly away from cliff lines)
+    for b_val, b_lbl, b_col, align_right in [
+        (3000, "3,000 IOPS (gp2 burst cap)", "#64748B", True),
+        (300, "300 IOPS — gp2 100 GiB baseline (3 IOPS/GiB)", "#1D4ED8", False),
+        (100, "100 IOPS — gp2 20 GiB baseline (min 100 IOPS)", "#B91C1C", False),
     ]:
         by = int(round(py2 - (b_val / y_max) * ph))
         draw_dashed_h(draw, px1, px2, by, color=b_col, width=2, dash=14)
-        draw.text((px2 - 14, by - 8), b_lbl, font=load_font(21, bold=True), fill=b_col, anchor="rb")
+        f_bl = load_font(22, bold=True)
+        if align_right:
+            draw.text((px2 - 14, by - 10), b_lbl, font=f_bl, fill=b_col, anchor="rb")
+        else:
+            tb = draw.textbbox((px1 + 18, by - 10), b_lbl, font=f_bl, anchor="lb")
+            draw.rectangle([tb[0] - 6, tb[1] - 3, tb[2] + 6, tb[3] + 3], fill="#F8FAFC")
+            draw.text((px1 + 18, by - 10), b_lbl, font=f_bl, fill=b_col, anchor="lb")
 
     def to_xy(m: float, iops: float) -> tuple[int, int]:
         x = int(round(px1 + (m / x_max) * pw))
