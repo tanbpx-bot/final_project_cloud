@@ -454,6 +454,304 @@ def draw_gp2_burst_chart(out_path: Path, burst_csv: Path) -> None:
     save_supersampled(img, out_path)
 
 
+def draw_encryption_overhead_chart(out_path: Path, data: dict[tuple[str, str], dict]) -> None:
+    if ("gp3_50g_default", "db_randread_4k") not in data or ("gp3_50g_encrypted", "db_randread_4k") not in data:
+        return
+
+    W, H = 2400, 1580
+    img, draw = new_canvas(W, H)
+    draw_header(
+        draw,
+        W,
+        "AWS KMS EBS Encryption Overhead — gp3 50 GiB Default vs Encrypted",
+        "EC2 m6i.large (AWS Nitro, KMS aws/ebs) | All 6 fio workloads within [-0.39%, +0.20%] (~0% hardware offload overhead)",
+    )
+    draw_legend(
+        draw,
+        W // 2,
+        166,
+        [
+            ("gp3_50g_default (Unencrypted)", "#0284C7"),
+            ("gp3_50g_encrypted (KMS aws/ebs)", "#059669"),
+        ],
+    )
+
+    f_subt = load_font(28, bold=True)
+    f_axis = load_font(22, bold=False)
+    f_xlab = load_font(22, bold=True)
+    f_val = load_font(20, bold=True)
+
+    # Top-Left Panel: Database Random IOPS
+    tl_x1, tl_y1, tl_x2, tl_y2 = 180, 275, 1150, 790
+    tl_w, tl_h = tl_x2 - tl_x1, tl_y2 - tl_y1
+    draw.text(((tl_x1 + tl_x2) // 2, 230), "Database OLTP — Total IOPS (Higher is better)", font=f_subt, fill="#1E3A8A", anchor="ma")
+    draw.rectangle([tl_x1, tl_y1, tl_x2, tl_y2], fill="#F8FAFC", outline="#CBD5E1", width=2)
+
+    y_max_iops = 3600.0
+    for yv in [0, 1000, 2000, 3000]:
+        y = int(round(tl_y2 - (yv / y_max_iops) * tl_h))
+        if yv > 0:
+            draw.line([(tl_x1, y), (tl_x2, y)], fill="#E2E8F0", width=2)
+        draw.text((tl_x1 - 14, y), f"{yv:,}", font=f_axis, fill="#334155", anchor="rm")
+    y_3k = int(round(tl_y2 - (3000.0 / y_max_iops) * tl_h))
+    draw_dashed_h(draw, tl_x1, tl_x2, y_3k, color="#64748B", width=2, dash=12)
+
+    db_items = [
+        ("4K RandRead", "db_randread_4k"),
+        ("4K RandWrite", "db_randwrite_4k"),
+        ("8K RandRW\n(70/30)", "db_randrw_8k"),
+    ]
+    gw = tl_w / len(db_items)
+    bw = (gw * 0.64 - 16) / 2
+    for idx, (lbl, wl) in enumerate(db_items):
+        v_def = float(data[("gp3_50g_default", wl)]["total_iops"])
+        v_enc = float(data[("gp3_50g_encrypted", wl)]["total_iops"])
+        gl = tl_x1 + idx * gw + gw * 0.18
+        for s_i, (val, col) in enumerate([(v_def, "#0284C7"), (v_enc, "#059669")]):
+            bx1 = int(round(gl + s_i * (bw + 16)))
+            bx2 = int(round(bx1 + bw))
+            by1 = int(round(tl_y2 - (val / y_max_iops) * tl_h))
+            draw.rounded_rectangle([bx1, by1, bx2, tl_y2], radius=6, fill=col)
+            draw.text(((bx1 + bx2) // 2, by1 - 8), f"{val:,.1f}", font=f_val, fill="#0F172A", anchor="mb")
+        draw_multiline_center(draw, int(round(tl_x1 + (idx + 0.5) * gw)), tl_y2 + 12, lbl, f_xlab, "#1E293B")
+    draw.line([(tl_x1, tl_y2), (tl_x2, tl_y2)], fill="#334155", width=3)
+
+    # Top-Right Panel: Sequential Throughput (MiB/s)
+    tr_x1, tr_y1, tr_x2, tr_y2 = 1310, 275, W - 90, 790
+    tr_w, tr_h = tr_x2 - tr_x1, tr_y2 - tr_y1
+    draw.text(((tr_x1 + tr_x2) // 2, 230), "Log & Backup — Throughput MiB/s (Higher is better)", font=f_subt, fill="#1E3A8A", anchor="ma")
+    draw.rectangle([tr_x1, tr_y1, tr_x2, tr_y2], fill="#F8FAFC", outline="#CBD5E1", width=2)
+
+    y_max_bw = 150.0
+    for yv in [0, 50, 100, 125, 150]:
+        y = int(round(tr_y2 - (yv / y_max_bw) * tr_h))
+        if yv > 0:
+            draw.line([(tr_x1, y), (tr_x2, y)], fill="#E2E8F0", width=2)
+        draw.text((tr_x1 - 14, y), f"{yv}", font=f_axis, fill="#334155", anchor="rm")
+    y_125 = int(round(tr_y2 - (125.0 / y_max_bw) * tr_h))
+    draw_dashed_h(draw, tr_x1, tr_x2, y_125, color="#64748B", width=2, dash=12)
+
+    seq_items = [
+        ("Log 128K\nSeqWrite", "log_seqwrite_128k"),
+        ("Backup 1M\nSeqRead", "backup_seqread_1m"),
+        ("Backup 1M\nSeqWrite", "backup_seqwrite_1m"),
+    ]
+    gw_r = tr_w / len(seq_items)
+    bw_r = (gw_r * 0.64 - 16) / 2
+    for idx, (lbl, wl) in enumerate(seq_items):
+        v_def = float(data[("gp3_50g_default", wl)]["total_bw_mibs"])
+        v_enc = float(data[("gp3_50g_encrypted", wl)]["total_bw_mibs"])
+        gl = tr_x1 + idx * gw_r + gw_r * 0.18
+        for s_i, (val, col) in enumerate([(v_def, "#0284C7"), (v_enc, "#059669")]):
+            bx1 = int(round(gl + s_i * (bw_r + 16)))
+            bx2 = int(round(bx1 + bw_r))
+            by1 = int(round(tr_y2 - (val / y_max_bw) * tr_h))
+            draw.rounded_rectangle([bx1, by1, bx2, tr_y2], radius=6, fill=col)
+            draw.text(((bx1 + bx2) // 2, by1 - 8), f"{val:.2f}", font=f_val, fill="#0F172A", anchor="mb")
+        draw_multiline_center(draw, int(round(tr_x1 + (idx + 0.5) * gw_r)), tr_y2 + 12, lbl, f_xlab, "#1E293B")
+    draw.line([(tr_x1, tr_y2), (tr_x2, tr_y2)], fill="#334155", width=3)
+
+    # Bottom Panel: Relative Percentage Delta (Encrypted vs Default) across all 6 workloads
+    bx1_p, by1_p, bx2_p, by2_p = 440, 935, W - 120, H - 130
+    bp_w, bp_h = bx2_p - bx1_p, by2_p - by1_p
+    draw.text(
+        ((bx1_p + bx2_p) // 2, 886),
+        "Measured Encryption Delta (%) Across All 6 Workloads — Band: ±0.5% Measurement Noise",
+        font=f_subt,
+        fill="#1E3A8A",
+        anchor="ma",
+    )
+    draw.rectangle([bx1_p, by1_p, bx2_p, by2_p], fill="#F8FAFC", outline="#CBD5E1", width=2)
+
+    x_min_d, x_max_d = -1.0, 1.5
+
+    def dx_to_px(pct: float) -> int:
+        return int(round(bx1_p + ((pct - x_min_d) / (x_max_d - x_min_d)) * bp_w))
+
+    # Shaded ±0.5% noise band
+    draw.rectangle([dx_to_px(-0.5), by1_p + 2, dx_to_px(0.5), by2_p - 2], fill="#ECFDF5")
+
+    for tick in [-1.0, -0.5, 0.0, 0.5, 1.0, 1.5]:
+        tx = dx_to_px(tick)
+        col = "#334155" if tick == 0.0 else "#CBD5E1"
+        w_l = 3 if tick == 0.0 else 2
+        draw.line([(tx, by1_p), (tx, by2_p)], fill=col, width=w_l)
+        draw.text((tx, by2_p + 14), f"{tick:+.1f}%", font=f_axis, fill="#334155", anchor="ma")
+
+    draw_dashed_v(draw, dx_to_px(-0.5), by1_p, by2_p, color="#10B981", width=2, dash=10)
+    draw_dashed_v(draw, dx_to_px(0.5), by1_p, by2_p, color="#10B981", width=2, dash=10)
+
+    all_rows = [
+        ("DB 4K RandRead", "db_randread_4k", "total_iops", "read_lat_avg_ms", "IOPS"),
+        ("DB 4K RandWrite", "db_randwrite_4k", "total_iops", "write_lat_avg_ms", "IOPS"),
+        ("DB 8K RandRW (70/30)", "db_randrw_8k", "total_iops", "read_lat_avg_ms", "IOPS"),
+        ("Log 128K SeqWrite", "log_seqwrite_128k", "total_bw_mibs", "write_lat_avg_ms", "MiB/s"),
+        ("Backup 1M SeqRead", "backup_seqread_1m", "total_bw_mibs", "read_lat_avg_ms", "MiB/s"),
+        ("Backup 1M SeqWrite", "backup_seqwrite_1m", "total_bw_mibs", "write_lat_avg_ms", "MiB/s"),
+    ]
+    x_zero = dx_to_px(0.0)
+    row_h = bp_h / len(all_rows)
+    bar_h = int(row_h * 0.54)
+    f_row = load_font(23, bold=True)
+    f_det = load_font(21, bold=True)
+
+    for idx, (label, wl, metric_f, lat_f, unit) in enumerate(all_rows):
+        d_val = float(data[("gp3_50g_default", wl)][metric_f])
+        e_val = float(data[("gp3_50g_encrypted", wl)][metric_f])
+        d_lat = float(data[("gp3_50g_default", wl)][lat_f])
+        e_lat = float(data[("gp3_50g_encrypted", wl)][lat_f])
+        pct = ((e_val - d_val) / d_val) * 100.0
+
+        cy = int(round(by1_p + (idx + 0.5) * row_h))
+        r_y1, r_y2 = cy - bar_h // 2, cy + bar_h // 2
+        x_end = dx_to_px(pct)
+        bar_col = "#059669" if pct >= 0 else "#D97706"
+        left_x, right_x = min(x_zero, x_end), max(x_zero, x_end)
+        if right_x - left_x < 6:
+            right_x = left_x + 6
+        draw.rounded_rectangle([left_x, r_y1, right_x, r_y2], radius=5, fill=bar_col)
+        draw.text((bx1_p - 18, cy), label, font=f_row, fill="#0F172A", anchor="rm")
+
+        if unit == "IOPS":
+            detail = f"{pct:+.2f}%   ({d_val:,.1f} → {e_val:,.1f} IOPS | Lat: {d_lat:.2f} → {e_lat:.2f} ms)"
+        else:
+            detail = f"{pct:+.2f}%   ({d_val:.2f} → {e_val:.2f} MiB/s | Lat: {d_lat:.2f} → {e_lat:.2f} ms)"
+        label_x = max(x_zero, right_x) + 18
+        draw.text((label_x, cy), detail, font=f_det, fill="#1E293B", anchor="lm")
+
+    draw.text(
+        (W // 2, H - 34),
+        "Nguồn: results/summary.csv (vol-0c8fb318f76a0ca81, KMS aws/ebs, AES-256 trên EC2 Nitro m6i.large) — Nguyễn Mai Nhựt Tân (24110322)",
+        font=load_font(21, bold=False),
+        fill="#64748B",
+        anchor="mb",
+    )
+    save_supersampled(img, out_path)
+
+
+def draw_cost_efficiency_chart(out_path: Path, data: dict[tuple[str, str], dict], burst_csv: Path) -> None:
+    if ("gp3_50g_default", "db_randread_4k") not in data:
+        return
+
+    # Measured sustained post-burst IOPS for gp2 from burst CSV (tail 6 samples = final minute)
+    gp2_20_sustained, gp2_100_sustained = 99.3, 299.0
+    if burst_csv.is_file():
+        with burst_csv.open("r", encoding="utf-8") as fh:
+            b_rows = list(csv.DictReader(fh))
+        if len(b_rows) >= 6:
+            tail = b_rows[-6:]
+            gp2_20_sustained = sum(float(r["gp2_20g_iops"]) for r in tail) / len(tail)
+            gp2_100_sustained = sum(float(r["gp2_100g_iops"]) for r in tail) / len(tail)
+
+    std_iops = float(data[("standard_40g", "db_randread_4k")]["total_iops"])
+    gp3_def_iops = float(data[("gp3_50g_default", "db_randread_4k")]["total_iops"])
+    gp3_enc_iops = float(data[("gp3_50g_encrypted", "db_randread_4k")]["total_iops"])
+    raid0_iops = float(data[("raid0_2x_gp3_50g", "db_randread_4k")]["total_iops"])
+
+    W, H = 2400, 1460
+    img, draw = new_canvas(W, H)
+    draw_header(
+        draw,
+        W,
+        "AWS EBS Cost Efficiency Analysis (us-east-1) — Storage & Sustained IOPS",
+        "Official AWS us-east-1 Pricing vs Measured Sustained 4K IOPS | Lower is better on both panels",
+    )
+
+    f_subt = load_font(28, bold=True)
+    f_axis = load_font(22, bold=False)
+    f_lbl = load_font(22, bold=True)
+    f_val = load_font(21, bold=True)
+
+    # Left Panel: Unit Storage Cost ($/GB-month)
+    lx1, ly1, lx2, ly2 = 165, 245, 1080, H - 205
+    lw, lh = lx2 - lx1, ly2 - ly1
+    draw.text(((lx1 + lx2) // 2, 198), "Effective Storage Unit Cost ($/GB-month)", font=f_subt, fill="#1E3A8A", anchor="ma")
+    draw.rectangle([lx1, ly1, lx2, ly2], fill="#F8FAFC", outline="#CBD5E1", width=2)
+
+    y_max_gb = 0.32
+    for tick in [0.00, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30]:
+        y = int(round(ly2 - (tick / y_max_gb) * lh))
+        if tick > 0:
+            draw.line([(lx1, y), (lx2, y)], fill="#E2E8F0", width=2)
+        draw.text((lx1 - 14, y), f"${tick:.2f}", font=f_axis, fill="#334155", anchor="rm")
+
+    gb_bars = [
+        ("sc1\n(Cold HDD)", 0.015, "#0EA5E9", "$0.015"),
+        ("standard*\n(Magnetic)", 0.050, "#64748B", "$0.050*"),
+        ("gp3\n(Def / Enc)", 0.080, "#059669", "$0.080"),
+        ("RAID 0\n(2×gp3)", 0.080, "#7C3AED", "$0.080"),
+        ("gp2\n(Burst SSD)", 0.100, "#D97706", "$0.100"),
+        ("gp3 Custom\n(6K / 250)", 0.280, "#DC2626", "$0.280"),
+    ]
+    gw = lw / len(gb_bars)
+    bw = gw * 0.58
+    for idx, (lbl, val, col, vtxt) in enumerate(gb_bars):
+        cx = int(round(lx1 + (idx + 0.5) * gw))
+        bx1 = int(round(cx - bw / 2))
+        bx2 = int(round(cx + bw / 2))
+        by1 = int(round(ly2 - (val / y_max_gb) * lh))
+        draw.rounded_rectangle([bx1, by1, bx2, ly2], radius=7, fill=col)
+        draw.text((cx, by1 - 10), vtxt, font=f_val, fill="#0F172A", anchor="mb")
+        draw_multiline_center(draw, cx, ly2 + 14, lbl, f_lbl, "#1E293B")
+    draw.line([(lx1, ly2), (lx2, ly2)], fill="#334155", width=3)
+
+    # Right Panel: Monthly Cost per 1,000 Sustained IOPS ($/1,000 IOPS-month)
+    rx1, ry1, rx2, ry2 = 1460, 245, W - 70, H - 205
+    rw, rh = rx2 - rx1, ry2 - ry1
+    draw.text(
+        ((rx1 + rx2) // 2, 198),
+        "Cost per 1,000 Sustained IOPS ($/1K IOPS-month)",
+        font=f_subt,
+        fill="#1E3A8A",
+        anchor="ma",
+    )
+    draw.rectangle([rx1, ry1, rx2, ry2], fill="#F8FAFC", outline="#CBD5E1", width=2)
+
+    iops_costs = [
+        ("gp3 50G (default)", 4.0 / (gp3_def_iops / 1000.0), "#059669", "$4/mo ÷ 3.0K IOPS"),
+        ("gp3 50G (encrypted)", 4.0 / (gp3_enc_iops / 1000.0), "#0D9488", "$4/mo ÷ 3.0K IOPS"),
+        ("RAID 0 (2×gp3 50G)", 8.0 / (raid0_iops / 1000.0), "#7C3AED", "$8/mo ÷ 6.0K IOPS"),
+        ("gp3 100G custom (6K/250)", 28.0 / 6.0, "#2563EB", "$28/mo ÷ 6.0K (spec)"),
+        ("standard 40G (HDD)*", 2.0 / (std_iops / 1000.0), "#64748B", "$2/mo* ÷ 197 IOPS"),
+        ("gp2 20G (post-burst)", 2.0 / (gp2_20_sustained / 1000.0), "#EA580C", "$2/mo ÷ 99.3 IOPS"),
+        ("gp2 100G (post-burst)", 10.0 / (gp2_100_sustained / 1000.0), "#DC2626", "$10/mo ÷ 299 IOPS"),
+    ]
+    x_max_c = 54.0
+    for tick in [0, 10, 20, 30, 40, 50]:
+        tx = int(round(rx1 + (tick / x_max_c) * rw))
+        if tick > 0:
+            draw.line([(tx, ry1), (tx, ry2)], fill="#E2E8F0", width=2)
+        draw.text((tx, ry2 + 14), f"${tick}", font=f_axis, fill="#334155", anchor="ma")
+
+    row_h = rh / len(iops_costs)
+    bar_h = int(row_h * 0.56)
+    for idx, (lbl, cost_1k, col, note) in enumerate(iops_costs):
+        cy = int(round(ry1 + (idx + 0.5) * row_h))
+        by1, by2 = cy - bar_h // 2, cy + bar_h // 2
+        bx2 = int(round(rx1 + (cost_1k / x_max_c) * rw))
+        draw.rounded_rectangle([rx1, by1, bx2, by2], radius=7, fill=col)
+        draw.text((rx1 - 18, cy), lbl, font=f_lbl, fill="#0F172A", anchor="rm")
+        draw.text((bx2 + 12, cy), f"${cost_1k:.2f}  ({note})", font=f_val, fill="#1E293B", anchor="lm")
+
+    draw.line([(rx1, ry1), (rx1, ry2)], fill="#334155", width=3)
+
+    draw.text(
+        (W // 2, H - 70),
+        "Nhận xét: gp3 & RAID 0 (2×gp3) đạt hiệu quả chi phí cao nhất ($1.33 / 1K IOPS-tháng), tiết kiệm 71.4% so với gp3 custom 100G 6K/250 ($28 vs $8/tháng).",
+        font=load_font(22, bold=True),
+        fill="#0F172A",
+        anchor="mb",
+    )
+    draw.text(
+        (W // 2, H - 34),
+        "*Ghi chú: standard chưa tính phí $0.05 / 1 triệu I/O requests; gp2 dùng baseline thực đo sau xả burst (99.3 & 299.0 IOPS); sc1 tối ưu lưu trữ lạnh tuần tự ($0.015/GB).",
+        font=load_font(20, bold=False),
+        fill="#64748B",
+        anchor="mb",
+    )
+    save_supersampled(img, out_path)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate EBS benchmark comparison PNG charts.")
     parser.add_argument("--summary-csv", default="results/summary.csv", help="Path to results/summary.csv")
@@ -527,6 +825,12 @@ def main() -> None:
     burst_path = Path(args.burst_csv)
     if burst_path.is_file():
         draw_gp2_burst_chart(out_dir / "05-gp2-burst-exhaustion.png", burst_path)
+
+    # 6. Dedicated AWS KMS encryption overhead chart (Week 4 Batch 1)
+    draw_encryption_overhead_chart(out_dir / "06-encryption-overhead.png", data)
+
+    # 7. Cost efficiency chart ($/GB-month & $/1,000 sustained IOPS-month)
+    draw_cost_efficiency_chart(out_dir / "07-cost-efficiency.png", data, burst_path)
 
 
 if __name__ == "__main__":

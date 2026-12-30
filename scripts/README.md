@@ -10,8 +10,9 @@ Thư mục này chứa toàn bộ script chuẩn hóa phục vụ đo hiệu nă
 | `run_benchmark.sh` | Chạy chuẩn hóa 6 kịch bản `fio` thuộc 3 nhóm workload (Database, Log, Backup) với `--direct=1 --ioengine=libaio`, xuất JSON gốc kèm file metadata. Tích hợp kiểm tra an toàn chống ghi đè ổ OS root hoặc ổ đang mount. |
 | `setup_raid0.sh` | Khởi tạo (`create`, stripe chunk `256 KiB`), kiểm tra (`status`) và gỡ sạch (`destroy`) mảng RAID 0 gồm 2 EBS volumes bằng `mdadm`. |
 | `parse_results.py` | Đọc toàn bộ file JSON gốc trong `results/raw/` và sinh tự động `results/summary.csv` cùng bảng tổng hợp `results/summary.md` (chỉ dùng thư viện chuẩn Python 3). |
-| `plot_charts.py` | Vẽ bộ biểu đồ so sánh PNG độ phân giải cao (IOPS Database, Throughput tuần tự, Latency Avg/p95, Speedup RAID 0 và đường cong xả burst `gp2`) vào `results/charts/`. |
+| `plot_charts.py` | Vẽ bộ 7 biểu đồ so sánh PNG độ phân giải cao (IOPS Database, Throughput tuần tự, Latency Avg/p95, Speedup RAID 0, xả burst `gp2`, overhead mã hóa KMS và hiệu quả chi phí) vào `results/charts/`. |
 | `run_gp2_burst_test.sh` | Chạy tải 4K random read kéo dài (~38 phút) song song trên `gp2 20 GiB` và `gp2 100 GiB` để ghi nhận quá trình xả cạn burst credit về baseline `100` vs `300 IOPS`. |
+| `cost_analysis.py` | Kết hợp đơn giá AWS `us-east-1` với dữ liệu đo thật (`summary.csv` & `gp2_burst_timeseries.csv`) xuất bảng phân tích chi phí `$/GB-tháng` và `$/1,000 IOPS` (`results/cost_analysis.csv` & `.md`). |
 
 ## Quy trình sử dụng trên EC2
 
@@ -44,4 +45,5 @@ aws s3 sync results/ s3://ebs-benchmark-tan-24110322-381492117644/week-02/result
 | `gp2_20g` | `gp2` 20 GiB (baseline 100 IOPS, burst 3,000 IOPS) |
 | `gp2_100g` | `gp2` 100 GiB (baseline 300 IOPS, burst 3,000 IOPS) |
 | `gp3_50g_default` | `gp3` 50 GiB mặc định (`3,000 IOPS` / `125 MiB/s`; mức custom bị SCP `p-ccsqu1m4` chặn trên Learner Lab) |
+| `gp3_50g_encrypted` | `gp3` 50 GiB bật mã hóa KMS `aws/ebs` (`--encrypted`, kiểm chứng overhead `< 0,4%` trên EC2 Nitro) |
 | `raid0_2x_gp3_50g` | RAID 0 (`mdadm`, chunk 256K) ghép `2 × gp3 50 GiB` mặc định (`100 GiB` tổng, vượt trần lên `~6,000 IOPS / ~250 MiB/s`) |
