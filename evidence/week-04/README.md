@@ -2,9 +2,10 @@
 
 Toàn bộ `10` ảnh chụp màn hình thực tế (`30/12/2026` – `31/12/2026`) và video demo nghiệm thu (`us-east-1`, Account ID `3814-9211-7644`):
 
-## 1. Video demo nghiệm thu
+## 1. Video demo & Slide thuyết trình
 
 - **Video demo (`06 phút 08 giây`, đạt chuẩn `≤ 10 phút`):** [Xem video demo Benchmarking EBS trên AWS Learner Lab (Google Drive)](https://drive.google.com/drive/folders/1XH9HMl9fkt3_mIiwIXRkyQPv2p2Q2a4A?usp=sharing)
+- **Slide thuyết trình (`10 trang`):** [Slide-Report.pdf](../../reports/week-04/Slide-Report.pdf)
 - Nội dung trình diễn: kiến trúc & cấu trúc repository, Security Group `0 Inbound rules` (Zero SSH), kết nối thực tế EC2 `i-040c2e3e987a68cac` qua Session Manager (`LabRole`), chạy CLI tự động hóa `infra/ebs_lifecycle.py list`, đối chiếu `42` file JSON thô (`36` lượt `fio`), chuỗi thời gian xả burst `gp2`, CloudWatch Dashboard `ebs-benchmark-monitoring` & 2 Alarms, S3 Bucket sao lưu, lướt trọn bộ `7` biểu đồ PNG (`01`–`07`) và tổng kết chi phí / khuyến nghị workload.
 
 ## 2. Chi phí AWS (chụp ngày `30/12/2026`)
